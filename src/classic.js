@@ -29,9 +29,10 @@ function summary(make, model) {
 }
 // the protected payload (encrypted per visitor like the BMW series slices); the watermark rides along unused
 const memo = new Map();
-function modelJson(make, model, mark) {
-  const k = key(make, model);
-  if (!memo.has(k)) { const f = get(make, model); memo.set(k, JSON.stringify({ n: f.n, make: C[make].n, H: f.v, w: '' })); }
+const i18n = require('./i18n');
+function modelJson(make, model, mark, lang = i18n.DEFAULT) {
+  const k = lang + ':' + key(make, model);
+  if (!memo.has(k)) { const f = get(make, model); memo.set(k, JSON.stringify({ n: f.n, make: C[make].n, H: f.v.map((v) => i18n.svcVariant(lang, v)), w: '' })); }
   return memo.get(k).replace(/"w":""\}$/, `"w":${JSON.stringify(mark)}}`);
 }
 module.exports = { MAKES, MAKE, SHEETS, MODELS, get, key, summary, modelJson };

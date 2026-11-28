@@ -7,7 +7,8 @@
   'use strict';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // interface text in the page language (the browser dictionary from /assets/i18n-xx.js); the data itself stays in English
-  const T = (t, ...a) => String((typeof window !== 'undefined' && window.BS_T && window.BS_T[t]) || t).replace(/\{(\d)\}/g, (m, i) => a[i]);
+  let T = (t, ...a) => String((typeof window !== 'undefined' && window.BS_T && window.BS_T[t]) || t).replace(/\{(\d)\}/g, (m, i) => a[i]);
+  const withT = (tr, f) => { if (!tr) return f(); const keep = T; T = tr; try { return f(); } finally { T = keep; } };
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const OPEN = { 'Torque settings': 1, Capacities: 1 };
   // fixed columns, so opening a section never moves the others
@@ -25,10 +26,10 @@
     const found = {};
     for (const [, rs] of v.d) for (const r of rs) {
       const x = String(r[1]);
-      if (/^No 1 cylinder position/i.test(r[0])) { const c = x.trim(); if (CYL[c]) found['cyl:' + c] = `No 1 cylinder: ${c} = ${CYL[c]}`; continue; }
+      if (/^(No 1 cylinder position|Poziția cilindrului nr\. 1)/i.test(r[0])) { const c = x.trim(); if (CYL[c]) found['cyl:' + c] = `${T('No 1 cylinder')}: ${c} = ${T(CYL[c])}`; continue; }
       for (const k of Object.keys(CODES)) {
         const re = ONE[k] ? new RegExp(`\\d(?:\\s?(?:Nm|mm|bar|L|°))?\\s${k}\\b`) : k.startsWith('[') ? null : new RegExp(`(^|[\\s(\\[/])${k.replace(/[/]/g, '\\/')}(?=$|[\\s).,:\\]])`);
-        if (re ? re.test(x) : x.includes(k)) found[k] = `${k} = ${CODES[k]}`;
+        if (re ? re.test(x) : x.includes(k)) found[k] = `${k} = ${T(CODES[k])}`;
       }
     }
     return Object.values(found);
@@ -50,7 +51,8 @@
     return `<summary class="sd-sum"><span class="sd-code${v.c ? '' : ' sd-nocode'}">${esc(v.c || '')}</span><span class="sd-spec">${esc(spec(v))}</span><span class="sd-years">${esc(v.y)}</span><span class="sd-name">${esc(v.m)}</span>${CHEV}</summary>`;
   }
   // the list of variants, grouped by engine size when there are many. Bodies are empty until opened.
-  function list(H) {
+  function list(H, tr) { return withT(tr, () => listT(H)); }
+  function listT(H) {
     const vs = sorted(H), group = vs.length > 6;
     let out = '', last = null;
     for (const x of vs) {
@@ -60,7 +62,8 @@
     }
     return `<div class="sd-list">${out}</div>`;
   }
-  function toolbar(n, legend) {
+  function toolbar(n, legend, tr) { return withT(tr, () => toolbarT(n, legend)); }
+  function toolbarT(n, legend) {
     return `<div class="sd-tools noprint">${n > 6 ? `<label for="sdq" class="sr">${T('Filter engine variants')}</label><input id="sdq" class="sd-q" type="search" placeholder="${esc(T('Filter: engine code, 1.6, 16V, 1992'))}" autocomplete="off" spellcheck="false">` : ''}<span class="sd-count muted" id="sdn" role="status" aria-live="polite"></span></div>${legend ? `<p class="sd-legend muted">${T('Tap your engine to see its data. <b>[ ]</b> = value for automatic gearbox or the alternative version. Valve clearances are cold and tyre pressures cold and unladen, unless stated. Codes are explained inside each engine.')}</p>` : ''}`;
   }
 

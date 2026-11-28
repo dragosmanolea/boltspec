@@ -160,7 +160,8 @@ app.get('/api/v1/c/:make/:model', async (req, res) => {
   if (limited('d:' + ip, 40, 60e3) || !allowCar('ip:' + ip, car) || !allowCar('v:' + vid, car)) return res.status(429).json({ error: 'rate' });
   const mark = 'bs' + hmac(`wm|${vid}|${ip}|${new Date().toISOString().slice(0, 10)}`).toString('base64url').slice(0, 10);
   db.logIssue(mark, vid, ip, car);
-  sendSealed(req, res, classic.modelJson(make, model, mark));
+  const lang = i18n.LANGS.includes(req.query.l) ? req.query.l : i18n.DEFAULT;
+  sendSealed(req, res, classic.modelJson(make, model, mark, lang));
 });
 
 // ---------- pages ----------
@@ -198,9 +199,9 @@ site.get('/', (req, res) => {
   visitor(req, res);
   const groups = data.BRANDS.map(([name, f]) => ({ name, list: data.ALLS.filter(f) })).filter((g) => g.list.length);
   const cars = groups.map((g) => `<section class="bs-brand"><h3>${esc(g.name)}</h3><ul class="bs-cars">${g.list.map((s) => `<li><a href="${P}/${s.toLowerCase()}/" data-q="${esc((s + ' ' + data.label(s, lang) + (lang !== 'en' ? ' ' + data.label(s) : '')).toLowerCase())}"><b class="mono">${esc(s)}</b><span>${esc(data.label(s, lang).replace(/^(BMW|MINI|Rolls-Royce) \S+ ?/, ''))}</span></a></li>`).join('')}</ul></section>`).join('');
-  // classic cars (data book, 1980–1997): the pages themselves are in English only
+  // classic cars (data book, 1980–1997)
   const tv = { models: classic.MODELS, makes: classic.MAKES.length };
-  const old = classic.MAKES.length ? `<section class="bs-brand bs-classic" id="classic"><h3>${esc(i18n.t(lang, 'Classic cars · 1980–1997'))}</h3><p class="bs-classic__lead">${esc(i18n.t(lang, 'Engine, ignition, tyre and alignment data, torque settings and capacities for {models} models from {makes} makes.', tv))}${lang !== 'en' ? ' ' + esc(i18n.t(lang, 'These pages are in English.')) : ''}</p><ul class="bs-cars">${classic.MAKES.map((m) => `<li><a href="/${m.slug}/" hreflang="en" data-q="${esc((m.name + ' ' + m.models.map((x) => x.name).join(' ')).toLowerCase())}"><b>${esc(m.name)}</b><span>${esc(i18n.t(lang, m.models.length === 1 ? '{n} model' : '{n} models', { n: m.models.length, de: i18n.de(m.models.length) }))}</span></a></li>`).join('')}</ul></section>` : '';
+  const old = classic.MAKES.length ? `<section class="bs-brand bs-classic" id="classic"><h3>${esc(i18n.t(lang, 'Classic cars · 1980–1997'))}</h3><p class="bs-classic__lead">${esc(i18n.t(lang, 'Engine, ignition, tyre and alignment data, torque settings and capacities for {models} models from {makes} makes.', tv))}</p><ul class="bs-cars">${classic.MAKES.map((m) => `<li><a href="${P}/${m.slug}/" data-q="${esc((m.name + ' ' + m.models.map((x) => x.name).join(' ')).toLowerCase())}"><b>${esc(m.name)}</b><span>${esc(i18n.t(lang, m.models.length === 1 ? '{n} model' : '{n} models', { n: m.models.length, de: i18n.de(m.models.length) }))}</span></a></li>`).join('')}</ul></section>` : '';
   page(req, res, lang, '/', 'home', { CARS: cars + old, NCARS: data.ALLS.length, NSPECS: i18n.num(data.TOTAL, lang),
     CLASSIC: classic.MODELS ? ' ' + esc(i18n.t(lang, 'Plus service data for {models} classic models from {makes} other makes (1980–1997).', tv)) : '' });
 });
@@ -235,60 +236,62 @@ site.get(/^\/([A-Za-z]{1,2}\d{1,2})\/?$/, (req, res, next) => {
   }, { series, t: token, eng: s.engines });
 });
 // /ro/... first (Romanian), then the same routes at / (English)
-app.use((req, res, next) => (req.path === '/ro' ? res.redirect(301, '/ro/') : next())); // (an app.get('/ro') would also match /ro/ and loop)
-app.use('/ro', (req, res, next) => { req.lang = 'ro'; next(); }, site);
-// classic pages exist only in English: /ro/peugeot/205/ → /peugeot/205/
-app.get(/^\/ro\/([a-z][a-z0-9-]{1,30})\/(.*)$/, (req, res, next) => (classic.MAKE[req.params[0]] ? res.redirect(302, req.path.slice(3)) : next()));
-app.use((req, res, next) => { if (!req.lang) req.lang = i18n.DEFAULT; next(); }, site);
-
-// ---------- classic cars: make pages (/volkswagen/) and model pages (/volkswagen/golf/) ----------
-// English only (the data book is English); the language switch leads to the Romanian home page
-const CLALT = (url) => ({ en: url, ro: '/ro/' });
+// ---------- classic cars: make pages (/volkswagen/) and model pages (/volkswagen/golf/), in every language ----------
 const crumbs = (items) => items.map(([href, t]) => (href ? `<a href="${href}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`)).join(' <span aria-hidden="true">›</span> ');
-const ldPage = (req, title, desc, url) => json({ '@context': 'https://schema.org', '@type': 'WebPage', name: title, description: desc, url: base(req) + url, isPartOf: { '@type': 'WebSite', name: 'BoltSpec', url: base(req) + '/' } });
-app.get(/^\/([a-z][a-z0-9-]{1,30})\/?$/, (req, res, next) => {
+const ldPage = (req, lang, title, desc, url) => json({ '@context': 'https://schema.org', '@type': 'WebPage', name: title, description: desc, inLanguage: lang, url: base(req) + i18n.prefix(lang) + url, isPartOf: { '@type': 'WebSite', name: 'BoltSpec', url: base(req) + '/' } });
+const nT = (lang, one, many, n, vars = {}) => i18n.t(lang, n === 1 ? one : many, { n, de: i18n.de(n), ...vars });
+const classicPage = (req, res, lang, url, vars, extra) => htmlHeaders(res).send(fill(tpl.classic, {
+  V: VERSION, CANON: base(req) + i18n.prefix(lang) + url, HEAD: head(req, lang, url), LANG: lang, BS: bsCfg(lang, url, { classic: 1, ...extra }), LOADER: '', ...vars,
+}, lang));
+site.get(/^\/([a-z][a-z0-9-]{1,30})\/?$/, (req, res, next) => {
   const m = classic.MAKE[req.params[0]];
   if (!m) return next();
-  if (!req.path.endsWith('/')) return res.redirect(301, req.path + '/');
+  const lang = req.lang, P = i18n.prefix(lang), t = (k, v) => i18n.t(lang, k, v);
+  if (!req.path.endsWith('/')) return res.redirect(301, P + req.path + '/');
   visitor(req, res);
-  const url = `/${m.slug}/`, title = `${m.name} service data & torque settings · BoltSpec`;
-  const desc = `Engine, ignition, tyre and alignment data, torque settings and fluid capacities for ${m.models.length} classic ${m.name} models (1980–1997). Free.`;
-  const list = `<ul class="bs-cars">${m.models.map((x) => `<li><a href="/${m.slug}/${x.slug}/"><b>${esc(x.name)}</b><span>${esc(x.years)} · ${x.n} variant${x.n === 1 ? '' : 's'}</span></a></li>`).join('')}</ul>`;
-  htmlHeaders(res).send(fill(tpl.classic, {
-    V: VERSION, TITLE: esc(title), DESC: esc(desc), CANON: base(req) + url, BS: bsCfg('en', null, { classic: 1, carLabel: m.name, carHref: '/#classic', alt: CLALT(url) }), HEAD: head(req, 'en'), LOADER: '', LD: ldPage(req, title, desc, url),
-    CRUMBS: crumbs([['/', 'Home'], ['/#classic', 'Classic cars'], [null, m.name]]),
-    H1: `${esc(m.name)} <span class="u-bmw">Service data</span>`, LEAD: 'From a 1997 automotive technical data book. Pick your model, then your engine.',
-    MAIN: `<section class="card"><h2>Choose a model</h2>${list}</section>`,
-  }));
+  const url = `/${m.slug}/`, title = t('{name} service data & torque settings · BoltSpec', { name: m.name });
+  const desc = t('Engine, ignition, tyre and alignment data, torque settings and fluid capacities for {n} classic {name} models (1980–1997). Free.', { n: m.models.length, de: i18n.de(m.models.length), name: m.name });
+  const list = `<ul class="bs-cars">${m.models.map((x) => `<li><a href="${P}/${m.slug}/${x.slug}/"><b>${esc(x.name)}</b><span>${esc(x.years)} · ${esc(nT(lang, '{n} variant', '{n} variants', x.n))}</span></a></li>`).join('')}</ul>`;
+  classicPage(req, res, lang, url, {
+    TITLE: esc(title), DESC: esc(desc), LD: ldPage(req, lang, title, desc, url),
+    CRUMBS: crumbs([[P + '/', t('Home')], [P + '/#classic', t('Classic cars')], [null, m.name]]),
+    H1: `${esc(m.name)} <span class="u-bmw">${esc(t('Service data'))}</span>`, LEAD: esc(t('From a 1997 automotive technical data book. Pick your model, then your engine.')),
+    MAIN: `<section class="card"><h2>${esc(t('Choose a model'))}</h2>${list}</section>`,
+  }, { carLabel: m.name, carHref: '/#classic' });
 });
-app.get(/^\/([a-z][a-z0-9-]{1,30})\/([a-z0-9][a-z0-9-]{0,40})\/?$/, (req, res, next) => {
+site.get(/^\/([a-z][a-z0-9-]{1,30})\/([a-z0-9][a-z0-9-]{0,40})\/?$/, (req, res, next) => {
   const [make, model] = [req.params[0], req.params[1]];
   const s = classic.summary(make, model);
   if (!s) return next();
+  const lang = req.lang, P = i18n.prefix(lang), t = (k, v) => i18n.t(lang, k, v);
+  const tr = (k, ...a) => i18n.t(lang, k, a); // the shared component's {0} placeholders
   const url = `/${make}/${model}/`;
-  if (req.path !== url) return res.redirect(301, url);
+  if (req.path !== url) return res.redirect(301, P + url);
   const vid = visitor(req, res);
   const car = classic.key(make, model);
   const token = issueToken(car, vid, ipKey(req));
-  const name = `${s.make} ${s.model}`;
-  const title = `${name} specs: torque settings, capacities & tune-up data · BoltSpec`;
-  const desc = `${name}${s.years ? ' (' + s.years + ')' : ''}: engine, ignition, tyre pressures, wheel alignment, torque settings and fluid capacities for ${s.variants.length} engine variant${s.variants.length === 1 ? '' : 's'}. Free.`;
+  const name = `${s.make} ${s.model}`, n = s.variants.length;
+  const title = t('{name} specs: torque settings, capacities & tune-up data · BoltSpec', { name });
+  const desc = t('{name}{years}: engine, ignition, tyre pressures, wheel alignment, torque settings and fluid capacities for {n} engine variants. Free.', { name, years: s.years ? ' (' + s.years + ')' : '', n, de: i18n.de(n) });
   const others = classic.MAKE[make].models.filter((x) => x.slug !== model);
   const H = classic.get(make, model).v;
   // the variant rows are rendered here (names only, good for search engines); the values arrive encrypted and fill in on open
   const main = `<section class="card sd-host" id="cl">
-  <div class="sd-head"><h2>Choose your engine</h2><span class="muted">${H.length} engine${H.length === 1 ? '' : 's'}${s.years ? ' · ' + esc(s.years) : ''}</span><span class="muted sd-status" id="bsLoad" role="status"></span></div>
-  ${svc.toolbar(H.length, true)}${svc.list(H)}<p class="muted sd-none" hidden>No engine matches.</p>
+  <div class="sd-head"><h2>${esc(t('Choose your engine'))}</h2><span class="muted">${esc(nT(lang, '{n} engine', '{n} engines', H.length))}${s.years ? ' · ' + esc(s.years) : ''}</span><span class="muted sd-status" id="bsLoad" role="status"></span></div>
+  ${svc.toolbar(H.length, true, tr)}${svc.list(H, tr)}<p class="muted sd-none" hidden>${esc(t('No engine matches.'))}</p>
 </section>
-${others.length ? `<section class="card noprint"><h2>Other ${esc(s.make)} models</h2><ul class="bs-cars">${others.map((x) => `<li><a href="/${make}/${x.slug}/"><b>${esc(x.name)}</b><span>${esc(x.years)}</span></a></li>`).join('')}</ul></section>` : ''}`;
-  htmlHeaders(res).send(fill(tpl.classic, {
-    V: VERSION, TITLE: esc(title), DESC: esc(desc), CANON: base(req) + url, LD: ldPage(req, title, desc, url),
-    BS: bsCfg('en', null, { make, model, key: car, t: token, classic: 1, carLabel: s.model, carHref: `/${make}/`, alt: CLALT(url) }), HEAD: head(req, 'en'), LOADER: built.cloader.replace('__KA__', keyA(token)),
-    CRUMBS: crumbs([['/', 'Home'], ['/#classic', 'Classic cars'], [`/${make}/`, s.make], [null, s.model]]),
-    H1: `${esc(name)} <span class="u-bmw">Service data</span>`, LEAD: 'Torque settings, capacities, spark plugs, valve clearances, tyre pressures and tune-up data for each engine. From a 1997 automotive technical data book.',
+${others.length ? `<section class="card noprint"><h2>${esc(t('Other {make} models', { make: s.make }))}</h2><ul class="bs-cars">${others.map((x) => `<li><a href="${P}/${make}/${x.slug}/"><b>${esc(x.name)}</b><span>${esc(x.years)}</span></a></li>`).join('')}</ul></section>` : ''}`;
+  classicPage(req, res, lang, url, {
+    TITLE: esc(title), DESC: esc(desc), LD: ldPage(req, lang, title, desc, url), LOADER: built.cloader.replace('__KA__', keyA(token)),
+    CRUMBS: crumbs([[P + '/', t('Home')], [P + '/#classic', t('Classic cars')], [`${P}/${make}/`, s.make], [null, s.model]]),
+    H1: `${esc(name)} <span class="u-bmw">${esc(t('Service data'))}</span>`, LEAD: esc(t('Torque settings, capacities, spark plugs, valve clearances, tyre pressures and tune-up data for each engine. From a 1997 automotive technical data book.')),
     MAIN: main,
-  }));
+  }, { make, model, key: car, t: token, carLabel: s.model, carHref: `/${make}/` });
 });
+
+app.use((req, res, next) => (req.path === '/ro' ? res.redirect(301, '/ro/') : next())); // (an app.get('/ro') would also match /ro/ and loop)
+app.use('/ro', (req, res, next) => { req.lang = 'ro'; next(); }, site);
+app.use((req, res, next) => { if (!req.lang) req.lang = i18n.DEFAULT; next(); }, site);
 
 app.get('/robots.txt', (req, res) => {
   // search engines are welcome; AI training crawlers are not
@@ -299,8 +302,7 @@ app.get('/robots.txt', (req, res) => {
 app.get('/sitemap.xml', (req, res) => {
   const links = (p) => i18n.LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${base(req)}${i18n.prefix(l)}${p}"/>`).join('') + `<xhtml:link rel="alternate" hreflang="x-default" href="${base(req)}${p}"/>`;
   const u = (p, pr) => i18n.LANGS.map((l) => `<url><loc>${base(req)}${i18n.prefix(l)}${p}</loc>${links(p)}<priority>${pr}</priority></url>`).join('');
-  const one = (p, pr) => `<url><loc>${base(req)}${p}</loc><priority>${pr}</priority></url>`; // classic pages: English only
-  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${u('/', '1.0')}${data.ALLS.map((s) => u('/' + s.toLowerCase() + '/', '0.8')).join('')}${classic.MAKES.map((m) => one(`/${m.slug}/`, '0.6') + m.models.map((x) => one(`/${m.slug}/${x.slug}/`, '0.6')).join('')).join('')}${u('/about/', '0.3')}</urlset>`);
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${u('/', '1.0')}${data.ALLS.map((s) => u('/' + s.toLowerCase() + '/', '0.8')).join('')}${classic.MAKES.map((m) => u(`/${m.slug}/`, '0.6') + m.models.map((x) => u(`/${m.slug}/${x.slug}/`, '0.6')).join('')).join('')}${u('/about/', '0.3')}</urlset>`);
 });
 
 // ---------- newsletter (double opt-in) ----------
@@ -388,7 +390,7 @@ app.use((err, req, res, next) => { console.error(err); res.status(500).json({ er
 
 Promise.all([build(), db.init(analytics.SCHEMA)]).then(() => {
   const server = app.listen(PORT, () => {
-    console.log(`BoltSpec started: http://localhost:${PORT} · ${data.ALLS.length} series · languages: ${i18n.LANGS.map((l) => l === i18n.DEFAULT ? l : `${l} (${i18n.dataCount(l)} data strings)`).join(', ')} · e-mail: ${mail.MODE}${BMC ? ' · donations: ' + BMC : ''}`);
+    console.log(`BoltSpec started: http://localhost:${PORT} · ${data.ALLS.length} series · languages: ${i18n.LANGS.map((l) => l === i18n.DEFAULT ? l : `${l} (${i18n.dataCount(l)} data strings, ${i18n.svcCount(l)} service-data strings)`).join(', ')} · e-mail: ${mail.MODE}${BMC ? ' · donations: ' + BMC : ''}`);
     if (!process.env.SECRET) console.warn('! SECRET is not set: page tokens reset on every restart.');
     if (!ADMIN_PASSWORD) console.warn('! ADMIN_PASSWORD is not set: the admin area is off.');
     if (!BMC) console.warn('! BMC_HANDLE is not set: the "Buy me a coffee" button is hidden.');

@@ -407,7 +407,7 @@ function renderEngineData(){
   if(!H.length||!window.BSD)return;
   const mine=st.engine?H.filter(v=>v.e===st.engine):H, list=mine.length?mine:H;
   $('#sdCar').textContent=`${st.series}${NAMES[st.series]?' '+NAMES[st.series]:''}${st.engine&&mine.length?' · '+st.engine:''}`;
-  $('#sdNote').innerHTML=(st.engine&&!mine.length?T('No data for {0} here. Showing all engines of this series.',esc(st.engine)):(st.engine?T('Showing the {0} engines.',esc(st.engine))+` <button class="chip" id="sdAll" type="button">${T('Show all engines')}</button>`:''))+(LANG!=='en'?(st.engine?' ':'')+T('The data book values are in English.'):'');
+  $('#sdNote').innerHTML=(st.engine&&!mine.length?T('No data for {0} here. Showing all engines of this series.',esc(st.engine)):(st.engine?T('Showing the {0} engines.',esc(st.engine))+` <button class="chip" id="sdAll" type="button">${T('Show all engines')}</button>`:''));
   const sa=$('#sdAll');if(sa)sa.onclick=()=>setEngine(null);
   box.innerHTML='';BSD.mount(box,list,{key:'bmw:'+st.series});
 }

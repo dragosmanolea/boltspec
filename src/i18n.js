@@ -380,6 +380,69 @@ const UI = {
     'Print this engine': 'Tipărește acest motor',
     'No engine matches.': 'Niciun motor nu se potrivește.',
     '{0} of {1}': '{0} din {1}',
+    "Service data": "Date de service",
+    "service data & torque settings": "date de service și cupluri de strângere",
+    "{name} service data & torque settings · BoltSpec": "{name} – date de service și cupluri de strângere · BoltSpec",
+    "Engine, ignition, tyre and alignment data, torque settings and fluid capacities for {n} classic {name} models (1980–1997). Free.": "Date despre motor, aprindere, anvelope și geometrie, cupluri de strângere și capacități de lichide pentru {n} {de}modele clasice {name} (1980–1997). Gratuit.",
+    "From a 1997 automotive technical data book. Pick your model, then your engine.": "Dintr-un manual tehnic auto din 1997. Alege modelul, apoi motorul.",
+    "Choose a model": "Alege modelul",
+    "Home": "Acasă",
+    "Classic cars": "Mașini clasice",
+    "{n} variant": "{n} variantă",
+    "{n} variants": "{n} {de}variante",
+    "{name} specs: torque settings, capacities & tune-up data · BoltSpec": "{name}: cupluri de strângere, capacități și date de reglaj · BoltSpec",
+    "{name}{years}: engine, ignition, tyre pressures, wheel alignment, torque settings and fluid capacities for {n} engine variants. Free.": "{name}{years}: motor, aprindere, presiunea în anvelope, geometria roților, cupluri de strângere și capacități de lichide pentru {n} {de}variante de motor. Gratuit.",
+    "Choose your engine": "Alege motorul",
+    "{n} engine": "{n} motor",
+    "{n} engines": "{n} {de}motoare",
+    "Other {make} models": "Alte modele {make}",
+    "Torque settings, capacities, spark plugs, valve clearances, tyre pressures and tune-up data for each engine. From a 1997 automotive technical data book.": "Cupluri de strângere, capacități, bujii, jocul supapelor, presiunea în anvelope și date de reglaj pentru fiecare motor. Dintr-un manual tehnic auto din 1997.",
+    "Loading the data…": "Se încarcă datele…",
+    "This page has expired. Reload it to see the data.": "Pagina a expirat. Reîncarc-o ca să vezi datele.",
+    "Could not load the data. Reload the page.": "Datele nu s-au putut încărca. Reîncarcă pagina.",
+    "new bolts / nuts": "șuruburi / piulițe noi",
+    "refer to the workshop manual or the manufacturer": "vezi manualul de service sau producătorul",
+    "locking compound on the thread": "substanță de blocare pe filet",
+    "included with the transmission (no separate figure)": "inclus la cutia de viteze (fără valoare separată)",
+    "per wheel": "pe roată",
+    "hot": "la cald",
+    "cold": "la rece",
+    "hydraulic adjusters (no adjustment)": "tacheți hidraulici (fără reglaj)",
+    "not adjustable / not applicable": "nereglabil / nu se aplică",
+    "automatic transmission": "cutie automată",
+    "manual transmission": "cutie manuală",
+    "owner's handbook": "manualul proprietarului",
+    "unladen": "fără încărcătură",
+    "laden": "încărcat",
+    "torque wrench setting": "valoare pentru cheia dinamometrică",
+    "top dead centre": "punctul mort superior",
+    "before top dead centre": "înainte de punctul mort superior",
+    "after top dead centre": "după punctul mort superior",
+    "unleaded fuel only": "doar benzină fără plumb",
+    "leaded fuel only": "doar benzină cu plumb",
+    "unleaded or leaded, no adjustment": "cu sau fără plumb, fără reglaj",
+    "refer to the manufacturer": "vezi producătorul",
+    "adjust the engine (usually ignition timing) for unleaded": "reglează motorul (de obicei avansul) pentru benzina fără plumb",
+    "91 RON unleaded is suitable": "merge benzină fără plumb 91 RON",
+    "95 RON unleaded is suitable": "merge benzină fără plumb 95 RON",
+    "98 RON unleaded is suitable": "merge benzină fără plumb 98 RON",
+    "No 1 cylinder": "Cilindrul nr. 1",
+    "front": "față",
+    "flywheel end": "capătul dinspre volant",
+    "flywheel end, left": "capătul dinspre volant, stânga",
+    "flywheel end, right": "capătul dinspre volant, dreapta",
+    "front left": "față stânga",
+    "front right": "față dreapta",
+    "pulley end, left": "capătul dinspre fulie, stânga",
+    "pulley end, right": "capătul dinspre fulie, dreapta",
+    "rear": "spate",
+    "rear left": "spate stânga",
+    "rear right": "spate dreapta",
+    "timing belt end": "capătul dinspre cureaua de distribuție",
+    "timing chain end": "capătul dinspre lanțul de distribuție",
+    "timing gear, front bank": "pinionul de distribuție, banca din față",
+    "timing gear, rear bank": "pinionul de distribuție, banca din spate",
+    "Breadcrumb": "Navigare",
   },
 };
 
@@ -415,6 +478,32 @@ function td(lang, s) {
 }
 const dataCount = (lang) => Object.keys(DATA[lang] || {}).length;
 
+// Service data (data book) per engine variant: labels and text values in src/service-data.<lang>.json
+// ({ L: label part → translation, V: value / note → translation }); engine codes and numbers stay as they are
+const SVCT = {};
+for (const l of LANGS) {
+  if (l === DEFAULT) continue;
+  const f = path.join(__dirname, `service-data.${l}.json`);
+  try { SVCT[l] = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') console.error(`BoltSpec: cannot read ${f} – ${e.message}`); }
+}
+const svcMemo = {};
+function svcVariant(lang, v) {
+  const d = SVCT[lang];
+  if (!d) return v;
+  const m = svcMemo[lang] || (svcMemo[lang] = new WeakMap());
+  if (m.has(v)) return m.get(v);
+  const lbl = (t) => String(t).split(' · ').map((x) => d.L[x] || x).join(' · ');
+  const val = (t) => (typeof t === 'string' && d.V[t]) || t;
+  const row = (r) => { const o = [lbl(r[0]), val(r[1]), r[2]]; if (r.length > 3) o.push(r[3]); return o; };
+  const out = { ...v, d: v.d.map(([sec, rs]) => [sec, rs.map(row)]) };
+  if (v.k) out.k = v.k.map(row);
+  if (v.x) out.x = v.x.map(val);
+  if (v.n) out.n = Object.fromEntries(Object.entries(v.n).map(([k, t]) => [k, val(t)]));
+  m.set(v, out);
+  return out;
+}
+const svcCount = (lang) => (SVCT[lang] ? Object.keys(SVCT[lang].V).length : 0);
+
 // Romanian puts "de" between a number and its noun from 20 up (20 de modele, 112 de modele, but 12 modele)
 const de = (n) => (n % 100 >= 20 || (n >= 100 && n % 100 === 0) ? 'de ' : '');
-module.exports = { de, LANGS, DEFAULT, LOCALE, OG_LOCALE, prefix, t, clientDict, seriesName, num, td, dataCount };
+module.exports = { svcVariant, svcCount, de, LANGS, DEFAULT, LOCALE, OG_LOCALE, prefix, t, clientDict, seriesName, num, td, dataCount };

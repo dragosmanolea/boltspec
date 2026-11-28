@@ -138,7 +138,7 @@ function sliceL(series, lang) {
     const n = tr(c.n), re = c.r.map((r) => (tr(r[0]) ? r[0] : null));
     return { ...c, n: n || c.n, ne: n ? c.n : undefined, r: c.r.map((r) => [tr(r[0]) || r[0], tr(r[1]) || r[1], r[2]]), re: re.some(Boolean) ? re : undefined };
   });
-  const json = JSON.stringify({ S: S3, R: o.R, LH: o.LH, C, H: o.H, SX });
+  const json = JSON.stringify({ S: S3, R: o.R, LH: o.LH, C, H: (o.H || []).map((v) => i18n.svcVariant(lang, v)), SX });
   const res = { ...b, json, sEnd: json.indexOf('],"R":['), out: undefined };
   memoL.set(key, res);
   return res;
