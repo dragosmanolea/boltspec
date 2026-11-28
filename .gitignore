@@ -12,3 +12,5 @@ deploy/*.zip
 
 # data translations (derived from the ISTA dataset, kept out of the repo like it)
 src/torque-data.*.json
+# Service data card (built by tools/build-service-data.js): kept private like the torque dataset
+src/service-data.json

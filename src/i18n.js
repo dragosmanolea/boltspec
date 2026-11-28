@@ -342,6 +342,44 @@ const UI = {
     'Confirm': 'Confirmă',
     'Unsubscribe': 'Dezabonare',
     'You get this because you subscribed to BoltSpec updates.': 'Primești acest e-mail pentru că te-ai abonat la noutățile BoltSpec.',
+    // service data (data book): BMW "Engine data" tab and the classic-car section
+    'Engine data': 'Date motor',
+    'Engine data —': 'Date motor —',
+    'Tune-up data per engine: ignition, valve clearances, tyre pressures, capacities →': 'Date de reglaj pe motor: aprindere, jocul supapelor, presiunea în anvelope, capacități →',
+    'Tune-up data, torque settings and capacities for each engine, from a 1997 automotive technical data book (separate from the ISTA values in the other tabs).': 'Date de reglaj, cupluri de strângere și capacități pentru fiecare motor, dintr-un manual tehnic auto din 1997 (separat de valorile ISTA din celelalte tab-uri).',
+    'Chassis code, model or make: F30, E90, Cooper, Golf, Peugeot': 'Cod de șasiu, model sau marcă: F30, E90, Cooper, Golf, Peugeot',
+    'Classic cars · 1980–1997': 'Mașini clasice · 1980–1997',
+    'Engine, ignition, tyre and alignment data, torque settings and capacities for {models} models from {makes} makes.': 'Date despre motor, aprindere, anvelope și geometrie, cupluri de strângere și capacități pentru {models} de modele de la {makes} de mărci.',
+    'These pages are in English.': 'Aceste pagini sunt în engleză.',
+    '{n} model': '{n} model',
+    '{n} models': '{n} {de}modele',
+    'Plus service data for {models} classic models from {makes} other makes (1980–1997).': 'În plus, date de service pentru {models} de modele clasice de la alte {makes} de mărci (1980–1997).',
+    'torque & service data': 'cupluri și date de service',
+    'Tightening torques and service data for BMW, MINI and Rolls-Royce, plus classic cars from 1980–1997.': 'Cupluri de strângere și date de service pentru BMW, MINI și Rolls-Royce, plus mașini clasice din 1980–1997.',
+    'Not affiliated with any vehicle manufacturer. All names and trademarks belong to their owners. Values are for reference: always check the official documentation.': 'Fără legătură cu vreun producător auto. Toate numele și mărcile aparțin proprietarilor lor. Valorile sunt orientative: verifică mereu documentația oficială.',
+    'No data for {0} here. Showing all engines of this series.': 'Nu există date pentru {0} aici. Sunt afișate toate motoarele seriei.',
+    'Showing the {0} engines.': 'Sunt afișate motoarele {0}.',
+    'Show all engines': 'Arată toate motoarele',
+    'The data book values are in English.': 'Valorile din manual sunt în engleză.',
+    'Loading…': 'Se încarcă…',
+    'Filter engine variants': 'Filtrează variantele de motor',
+    'Filter: engine code, 1.6, 16V, 1992': 'Filtru: cod motor, 1.6, 16V, 1992',
+    'Tap your engine to see its data. <b>[ ]</b> = value for automatic gearbox or the alternative version. Valve clearances are cold and tyre pressures cold and unladen, unless stated. Codes are explained inside each engine.': 'Atinge motorul tău ca să-i vezi datele. <b>[ ]</b> = valoarea pentru cutia automată sau pentru versiunea alternativă. Jocul supapelor e la rece, iar presiunea în anvelope la rece și fără încărcătură, dacă nu se spune altfel. Codurile sunt explicate la fiecare motor.',
+    'Note {0}': 'Nota {0}',
+    'Key specs': 'Valori principale',
+    'Torque settings': 'Cupluri de strângere',
+    'Capacities': 'Capacități',
+    'Engine & cooling': 'Motor și răcire',
+    'Ignition': 'Aprindere',
+    'Fuel system': 'Alimentare',
+    'Brakes, tyres & alignment': 'Frâne, anvelope și geometrie',
+    'Electrical': 'Sistem electric',
+    'Codes:': 'Coduri:',
+    'Expand all': 'Deschide tot',
+    'Collapse all': 'Închide tot',
+    'Print this engine': 'Tipărește acest motor',
+    'No engine matches.': 'Niciun motor nu se potrivește.',
+    '{0} of {1}': '{0} din {1}',
   },
 };
 
@@ -377,4 +415,6 @@ function td(lang, s) {
 }
 const dataCount = (lang) => Object.keys(DATA[lang] || {}).length;
 
-module.exports = { LANGS, DEFAULT, LOCALE, OG_LOCALE, prefix, t, clientDict, seriesName, num, td, dataCount };
+// Romanian puts "de" between a number and its noun from 20 up (20 de modele, 112 de modele, but 12 modele)
+const de = (n) => (n % 100 >= 20 || (n >= 100 && n % 100 === 0) ? 'de ' : '');
+module.exports = { de, LANGS, DEFAULT, LOCALE, OG_LOCALE, prefix, t, clientDict, seriesName, num, td, dataCount };

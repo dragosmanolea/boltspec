@@ -104,9 +104,9 @@
       <a href="#main" class="u-sr">${T('Skip to content')}</a>
       <div class="u-shell__bar">
         <a class="u-brand" href="${P}/" aria-label="${T('BoltSpec – home')}">${MARK}${WORDMARK}</a>
-        <span class="b-tag">${T('for BMW, MINI & Rolls-Royce')}</span>
+        <span class="b-tag">${BS.classic ? T('torque & service data') : T('for BMW, MINI & Rolls-Royce')}</span>
         <span class="u-shell__spacer"></span>
-        <a class="u-carbtn" href="${P}/#cars">${icon('car')}<span class="t">${BS.series ? esc(BS.series) : T('Choose car')}</span></a>
+        <a class="u-carbtn" href="${esc(BS.carHref ? P + BS.carHref : P + '/#cars')}" title="${T('Change car')}">${icon('car')}<span class="t">${BS.series ? esc(BS.series) : BS.carLabel ? esc(BS.carLabel) : T('Choose car')}</span></a>
         <nav class="b-lang" aria-label="${T('Language')}">${langLinks(true)}</nav>
         ${donateBtn('b-coffee--head')}
         <button class="u-iconbtn" id="u-menubtn" type="button" aria-label="${T('Settings')}" title="${T('Settings')}" aria-haspopup="dialog" aria-expanded="false">${icon('more')}</button>
@@ -116,9 +116,9 @@
     ft.innerHTML = `<div class="u-foot__in">
       <section class="b-foot__news" id="news" aria-labelledby="news-h"><h2 id="news-h">${T('Get updates')}</h2>${newsForm('nf')}</section>
       ${donateUrl ? `<section class="b-foot__coffee"><h2>${T('Useful?')}</h2><p>${T('BoltSpec is free and has no ads. A coffee helps keep it online and up to date.')}</p>${donateBtn()}</section>` : ''}
-      <div class="b-foot__meta"><span><b>BoltSpec</b> · ${T('Tightening torques and service data for BMW, MINI and Rolls-Royce.')}</span>
+      <div class="b-foot__meta"><span><b>BoltSpec</b> · ${BS.classic ? T('Tightening torques and service data for BMW, MINI and Rolls-Royce, plus classic cars from 1980–1997.') : T('Tightening torques and service data for BMW, MINI and Rolls-Royce.')}</span>
       <nav aria-label="${T('Information')}"><a href="${P}/about/">${T('About and privacy')}</a>${LANGS.filter(([l]) => l !== LANG).map(([l, name]) => `<a href="${esc(altUrl(l))}" hreflang="${l}" lang="${l}" data-lang="${l}">${name}</a>`).join('')}${BS.contact ? `<a href="mailto:${esc(BS.contact)}">${esc(BS.contact)}</a>` : ''}</nav>
-      <span class="u-foot__sm">${T('Not affiliated with BMW AG. BMW, MINI and Rolls-Royce are trademarks of BMW AG. Values are for reference: always check the official documentation.')}</span></div></div>`;
+      <span class="u-foot__sm">${BS.classic ? T('Not affiliated with any vehicle manufacturer. All names and trademarks belong to their owners. Values are for reference: always check the official documentation.') : T('Not affiliated with BMW AG. BMW, MINI and Rolls-Royce are trademarks of BMW AG. Values are for reference: always check the official documentation.')}</span></div></div>`;
     (document.getElementById('main') || document.body).insertAdjacentElement('afterend', ft);
     bindNews(ft.querySelector('#nf'));
     host.querySelector('#u-menubtn').addEventListener('click', (e) => openMenu(e.currentTarget));

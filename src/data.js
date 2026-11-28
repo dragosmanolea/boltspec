@@ -8,6 +8,9 @@ const S = D.S;
 const NAMES = D.NAMES || {};
 clean(D);
 const torque = require('./torque'); // loaded after the clean-up
+// Service data card (per series, per engine variant). Optional file, git-ignored like the torque dataset.
+let SVC = {};
+try { SVC = require('./service-data.json'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') console.error('BoltSpec: cannot read src/service-data.json – ' + e.message); }
 
 // ---------- one-time clean-up of the extracted ISTA data (fixes found by the data QA) ----------
 function clean(D) {
@@ -111,7 +114,8 @@ function slice(series) {
   // capacity tables (the old machine-translated nr/rr fields are not sent; translations come from src/torque-data.<lang>.json)
   const C = D.C.filter((c) => (c.s.length ? c.s.includes(series) : c.e.some((e) => engs.has(e))))
     .map(({ nr, rr, ...c }) => ({ ...c, s: c.s.length ? [series] : [], e: c.e.filter((e) => engs.has(e)) }));
-  const out = { S: S2, R: rows, LH: LHn, C };
+  const H = (SVC[make(series)] || {})[series] || [];
+  const out = { S: S2, R: rows, LH: LHn, C, H };
   // pre-serialised once; the per-visitor watermark is appended to S when sending
   const json = JSON.stringify(out);
   const groups = {}; rows.forEach((n) => { groups[n[0]] = (groups[n[0]] || 0) + 1; });
@@ -134,7 +138,7 @@ function sliceL(series, lang) {
     const n = tr(c.n), re = c.r.map((r) => (tr(r[0]) ? r[0] : null));
     return { ...c, n: n || c.n, ne: n ? c.n : undefined, r: c.r.map((r) => [tr(r[0]) || r[0], tr(r[1]) || r[1], r[2]]), re: re.some(Boolean) ? re : undefined };
   });
-  const json = JSON.stringify({ S: S3, R: o.R, LH: o.LH, C, SX });
+  const json = JSON.stringify({ S: S3, R: o.R, LH: o.LH, C, H: o.H, SX });
   const res = { ...b, json, sEnd: json.indexOf('],"R":['), out: undefined };
   memoL.set(key, res);
   return res;
